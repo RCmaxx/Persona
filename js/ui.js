@@ -1,9 +1,10 @@
-import { CONTEXTS, PROFILES, PLACES, STATUS, STATUS_SHORT, PLAN_ROWS, unitNo } from './rules.js';
+import { CONTEXTS, CLIENTS, STAFF, PLACES, STATUS, STATUS_SHORT, PLAN, unitNo } from './rules.js';
 import { load, save, blank, apply, actionsFor, actionLabel, placeName, situation, badges, clientLabel } from './engine.js';
 
 let state = load();
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const ALL = [...CLIENTS, ...STAFF];
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,7 +49,7 @@ function render() {
 }
 
 function renderDock() {
-  $('#dock').innerHTML = PROFILES.map(p =>
+  $('#dock').innerHTML = STAFF.map(p =>
     `<div class="slot" data-slot="${p.id}" title="${esc(p.label)}"></div>`
   ).join('');
 }
@@ -61,27 +62,34 @@ function cell(id) {
   const unit = n ? state.units[n] : null;
   const st = unit?.status || '';
   const pill = unit ? `<span class="pill pill-${st}">${STATUS_SHORT[st]}</span>` : '';
-  const work = state.work.status && state.work.status !== 'closee' && state.work.unit === n;
+  const work = (state.tickets || []).some(t => t.status && t.status !== 'closee' && t.unit === n);
   const title = unit ? `${full} — ${STATUS[st]}` : full;
-  return `<article class="place${work ? ' has-work' : ''}" data-place="${id}" data-status="${st}" title="${esc(title)}">
-    <div class="place-h"><h2>${esc(name)}</h2>${pill}</div>
-  </article>`;
+  const cls = `place kind-${p.kind || 'svc'}${work ? ' has-work' : ''}`;
+  const body = `<div class="place-h"><h2>${esc(name)}</h2>${pill}</div>`;
+  if (n) return `<div class="plot"><article class="${cls}" data-place="${id}" data-status="${st}" title="${esc(title)}">${body}</article></div>`;
+  const extra = id === 'entree' ? '<span class="gate" aria-hidden="true"></span>' : id === 'piscine' ? '<span class="water" aria-hidden="true"></span>' : '';
+  return `<article class="${cls}" data-place="${id}" data-status="${st}" title="${esc(title)}">${body}${extra}</article>`;
 }
 
 function renderBoard() {
-  const inner = PLAN_ROWS.map(row => {
-    if (row === 'alley') return '<div class="alley" aria-hidden="true"></div>';
-    return row.map(cell).join('');
-  }).join('');
-  $('#board').innerHTML = `<div class="plan">${inner}</div>`;
+  const guests = `<div class="guests" id="guests" aria-label="Clients">
+    ${CLIENTS.map(p => `<div class="slot" data-slot="${p.id}" title="${esc(p.label)}"></div>`).join('')}
+  </div>`;
+  const arrivee = `<div class="row arrivee">${PLAN.arrivee.map(cell).join('')}</div>`;
+  const alley = (label) => `<div class="alley${label ? ' main' : ''}" aria-hidden="true">${label ? `<span>${esc(label)}</span>` : ''}</div>`;
+  const plots = (ids) => `<div class="row plots">${ids.map(cell).join('')}</div>`;
+  const vie = `<div class="row vie">${PLAN.vie.map(cell).join('')}</div>`;
+  const service = `<div class="row service">${PLAN.service.map(cell).join('')}</div>`;
+  $('#board').innerHTML = `<div class="plan">${guests}${arrivee}${alley('Allée principale')}${plots(PLAN.rowA)}${alley('')}${plots(PLAN.rowB)}${alley('')}${vie}${service}</div>`;
 }
 
 function renderActors() {
   const marks = badges(state);
-  $('#actors').innerHTML = PROFILES.map(p => {
+  $('#actors').innerHTML = ALL.map(p => {
     const mark = marks[p.id] ? '<i class="badge" aria-hidden="true"></i>' : '';
-    const title = p.id === 'client' ? `${p.label} — ${clientLabel(state)}` : p.label;
-    return `<button type="button" class="bubble bubble-${p.id}" data-bubble="${p.id}" title="${esc(title)}" aria-label="${esc(title)}">${mark}<span>${esc(p.short)}</span></button>`;
+    const title = p.role === 'client' ? `${p.label} — ${clientLabel(state, p.id)}` : p.label;
+    const role = p.role === 'client' ? ' bubble-guest' : '';
+    return `<button type="button" class="bubble bubble-${p.id}${role}" data-bubble="${p.id}" title="${esc(title)}" aria-label="${esc(title)}">${mark}<span>${esc(p.short)}</span></button>`;
   }).join('');
   for (const el of $$('.bubble')) el.addEventListener('pointerdown', onDown);
 }
@@ -95,47 +103,47 @@ function slotCenter(id) {
   return { x: r.left - field.left + r.width / 2, y: r.top - field.top + r.height / 2 };
 }
 
-function placeAnchor(id, half) {
-  const el = $(`[data-place="${id}"]`);
-  const field = fieldRect();
-  const r = el.getBoundingClientRect();
-  return {
-    x: r.left - field.left + r.width / 2,
-    y: r.top - field.top + r.height - half - 4,
-  };
-}
-
 function placeBubbles() {
   if (drag) return;
   const field = fieldRect();
-  const half = ($('.slot')?.offsetWidth || 68) / 2;
+  const base = $('.slot')?.offsetWidth || 58;
   const groups = {};
-  for (const p of PROFILES) {
+  for (const p of ALL) {
     const pos = state.bubbles[p.id] || { home: true };
     if (pos.place) (groups[pos.place] ||= []).push(p.id);
   }
-  for (const p of PROFILES) {
+  for (const p of ALL) {
     const el = $(`.bubble[data-bubble="${p.id}"]`);
     if (!el) continue;
     const pos = state.bubbles[p.id] || { home: true };
-    let x, y;
+    let x, y, scale = 1;
     if (pos.place && $(`[data-place="${pos.place}"]`)) {
-      const c = placeAnchor(pos.place, half);
+      const box = $(`[data-place="${pos.place}"]`).getBoundingClientRect();
       const pack = groups[pos.place];
       const i = pack.indexOf(p.id);
-      const spread = Math.min(half * 0.45, 14);
-      x = c.x + (i - (pack.length - 1) / 2) * spread;
-      y = c.y;
+      const n = pack.length;
+      scale = n > 2 ? Math.max(0.62, 1 - (n - 2) * 0.12) : n === 2 ? 0.86 : 1;
+      const half = (base * scale) / 2;
+      const spread = Math.min((box.width - half * 2) / Math.max(n, 1), half * 1.7);
+      x = box.left - field.left + box.width / 2 + (i - (n - 1) / 2) * spread;
+      y = box.top - field.top + box.height - half - 3;
+      el.classList.toggle('packed', n > 1);
     } else if (pos.x != null && pos.y != null) {
       x = pos.x * field.width;
       y = pos.y * field.height;
+      el.classList.remove('packed');
     } else {
       const c = slotCenter(p.id);
       x = c.x;
       y = c.y;
+      el.classList.remove('packed');
     }
+    const half = (base * scale) / 2;
+    el.style.setProperty('--pack', scale);
     el.style.left = `${Math.round(x - half)}px`;
     el.style.top = `${Math.round(y - half)}px`;
+    el.style.width = `${Math.round(base * scale)}px`;
+    el.style.height = `${Math.round(base * scale)}px`;
   }
 }
 
@@ -155,6 +163,9 @@ function onDown(e) {
     moved: false,
   };
   el.classList.add('dragging');
+  el.style.width = '';
+  el.style.height = '';
+  el.style.removeProperty('--pack');
   el.addEventListener('pointermove', onMove);
   el.addEventListener('pointerup', onUp);
   el.addEventListener('pointercancel', onUp);
@@ -180,6 +191,7 @@ function hitPlace(x, y) {
 }
 
 function inBox(x, y, el) {
+  if (!el) return false;
   const r = el.getBoundingClientRect();
   return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 }
@@ -210,7 +222,7 @@ function onUp(e) {
     placeBubbles();
     return;
   }
-  if (inBox(e.clientX, e.clientY, $('#dock'))) {
+  if (inBox(e.clientX, e.clientY, $('#dock')) || inBox(e.clientX, e.clientY, $('#guests'))) {
     state.bubbles[id] = { home: true };
   } else {
     const field = fieldRect();
@@ -228,7 +240,7 @@ let panelAt = null;
 function openPanel(profile, place) {
   panelAt = { profile, place };
   const panel = $('#panel');
-  const prof = PROFILES.find(p => p.id === profile);
+  const prof = ALL.find(p => p.id === profile);
   const acts = actionsFor(state, profile, place);
   const title = `${prof.label} · ${placeName(state, place)}`;
   const body = acts.length
@@ -269,7 +281,7 @@ function onAnswer(e) {
   if (state.answers[key] === answer) return;
   const action = actionsFor(state, panelAt.profile, panelAt.place).find(a => a.id === id);
   if (!action) return;
-  state = apply(state, action, answer, panelAt.place);
+  state = apply(state, action, answer, panelAt.place, panelAt.profile);
   state.answers = { ...state.answers, [key]: answer };
   persist();
   render();

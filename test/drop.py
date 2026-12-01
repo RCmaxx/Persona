@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Page sans erreur console ; dépôt du client sur la réception puis sur le logement 3."""
+"""Page sans erreur console ; deux clients sur deux mobil-homes gardent des états indépendants."""
 import os
 import sys
 from playwright.sync_api import sync_playwright
@@ -15,31 +15,45 @@ def main() -> int:
         page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
         page.on("pageerror", lambda err: errors.append(str(err)))
         page.goto(URL, wait_until="networkidle")
-        page.locator('[data-bubble="client"]').wait_for()
+        page.locator('[data-bubble="famille"]').wait_for()
         page.evaluate("() => localStorage.clear()")
         page.reload(wait_until="networkidle")
-        page.locator('[data-bubble="client"]').wait_for()
+        page.locator('[data-bubble="famille"]').wait_for()
 
-        page.locator('[data-bubble="client"]').drag_to(page.locator('[data-place="reception"]'))
+        page.locator('[data-bubble="famille"]').drag_to(page.locator('[data-place="u3"]'))
         panel = page.locator("#panel")
         panel.wait_for(state="visible")
         text = panel.inner_text()
-        if "Check-in fait" not in text or "Clés" not in text:
-            print("FAIL actions réception absentes :", text, file=sys.stderr)
+        if "Présent dans ce logement" not in text or "Mobil-home 3" not in text:
+            print("FAIL actions mobil-home 3 absentes :", text, file=sys.stderr)
+            return 1
+        page.locator('button[data-act="present"][data-v="true"]').click()
+        if page.locator('[data-place="u3"]').get_attribute("data-status") != "occupe":
+            print("FAIL le mobil-home 3 devrait être occupé", file=sys.stderr)
             return 1
         page.locator("#pclose").click()
         panel.wait_for(state="hidden")
 
-        page.locator('[data-bubble="client"]').drag_to(page.locator('[data-place="u3"]'))
+        page.locator('[data-bubble="couple"]').drag_to(page.locator('[data-place="u7"]'))
         panel.wait_for(state="visible")
         text = panel.inner_text()
-        if "Présent dans ce logement" not in text or "Chambre 3" not in text:
-            print("FAIL actions logement 3 absentes :", text, file=sys.stderr)
+        if "Présent dans ce logement" not in text or "Mobil-home 7" not in text:
+            print("FAIL actions mobil-home 7 absentes :", text, file=sys.stderr)
+            return 1
+        page.locator('button[data-act="present"][data-v="true"]').click()
+        st3 = page.locator('[data-place="u3"]').get_attribute("data-status")
+        st7 = page.locator('[data-place="u7"]').get_attribute("data-status")
+        sit = page.locator("#situation").inner_text()
+        if st3 != "occupe" or st7 != "occupe":
+            print("FAIL états logements :", st3, st7, file=sys.stderr)
+            return 1
+        if "Famille" not in sit or "Couple" not in sit or "3" not in sit or "7" not in sit:
+            print("FAIL situation non indépendante :", sit, file=sys.stderr)
             return 1
         if errors:
             print("FAIL erreurs console :", "\n".join(errors), file=sys.stderr)
             return 1
-        print("ok — page chargée, dépôt sur la réception puis le logement 3, actions visibles")
+        print("ok — page chargée, famille sur le mobil-home 3 et couple sur le 7, états indépendants")
         browser.close()
     return 0
 

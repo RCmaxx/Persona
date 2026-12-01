@@ -1,7 +1,5 @@
 # Persona
 
-Simulateur visuel de personas pour prototypage d’un établissement (hôtel, camping, résidence de tourisme).
+Simulateur visuel de personas pour prototypage d’un établissement, à commencer par un plan de camping.
 
-Déplacez les bulles au doigt ou à la souris sur le plan : les actions possibles s’affichent, et leurs effets se voient sur le logement visé.
-
-Les règles (profil × lieu → actions → effets) sont dans `js/rules.js`. Le moteur d’état est dans `js/engine.js`, le rendu dans `js/ui.js`.
+Cinq profils clients se déplacent au doigt ou à la souris sur le plan ; le personnel reste à gauche. Chaque client a son propre état et son logement. Les règles (profil × lieu → actions → effets) sont dans `js/rules.js`.
