@@ -1,4 +1,4 @@
-import { CONTEXTS, PROFILES, PLACES, STATUS, LINEN, WORK_KIND, WORK_STATUS } from './rules.js';
+import { CONTEXTS, PROFILES, PLACES, STATUS, STATUS_SHORT, PLAN_ROWS, unitNo } from './rules.js';
 import { load, save, blank, apply, actionsFor, actionLabel, placeName, situation, badges, clientLabel } from './engine.js';
 
 let state = load();
@@ -43,7 +43,6 @@ function render() {
   renderDock();
   renderBoard();
   renderActors();
-  renderLog();
   placeBubbles();
   if (panelAt) openPanel(panelAt.profile, panelAt.place);
 }
@@ -54,44 +53,27 @@ function renderDock() {
   ).join('');
 }
 
-function notes(id) {
-  const bits = [];
-  if (id === 'lodging') {
-    if (state.lodging.recouche) bits.push('Recouche faite');
-    if (state.lodging.blanc) bits.push('À blanc fait');
-    if (state.lodging.needsControl) bits.push('Contrôle en attente');
-    if (state.lodging.inspected && state.lodging.status !== 'a_controler') bits.push('Contrôlé');
-    if (state.lodging.linen !== 'ok') bits.push(LINEN[state.lodging.linen]);
-    if (state.flags.present) bits.push('Client présent');
-  }
-  if (id === 'lingerie' && state.lodging.linen !== 'ok') bits.push(LINEN[state.lodging.linen]);
-  const w = state.work;
-  if (w.status && w.status !== 'closee' && (id === 'lodging' || id === 'technique' || id === 'reception')) {
-    bits.push(`${WORK_KIND[w.kind]} ${WORK_STATUS[w.status]}`);
-  }
-  if (id === 'parking' && state.flags.parked) bits.push('Véhicule présent');
-  if (id === 'common' && state.flags.atCommon) bits.push('Client présent');
-  if (id === 'reception') {
-    if (state.flags.checkedIn && !state.flags.checkedOut) bits.push('Check-in fait');
-    if (state.flags.keys && !state.flags.keysReturned) bits.push('Clés remises');
-    if (state.flags.paid) bits.push('Paiement ou caution reçu');
-    if (state.flags.checkedOut) bits.push('Check-out fait');
-    if (state.flags.keysReturned) bits.push('Clés restituées');
-  }
-  return bits.join(' · ');
+function cell(id) {
+  const p = PLACES.find(x => x.id === id);
+  const name = p.short[state.context];
+  const full = p.labels[state.context];
+  const n = unitNo(id);
+  const unit = n ? state.units[n] : null;
+  const st = unit?.status || '';
+  const pill = unit ? `<span class="pill pill-${st}">${STATUS_SHORT[st]}</span>` : '';
+  const work = state.work.status && state.work.status !== 'closee' && state.work.unit === n;
+  const title = unit ? `${full} — ${STATUS[st]}` : full;
+  return `<article class="place${work ? ' has-work' : ''}" data-place="${id}" data-status="${st}" title="${esc(title)}">
+    <div class="place-h"><h2>${esc(name)}</h2>${pill}</div>
+  </article>`;
 }
 
 function renderBoard() {
-  $('#board').innerHTML = PLACES.map(p => {
-    const name = p.labels[state.context];
-    const extra = notes(p.id);
-    const lodging = p.id === 'lodging';
-    const pill = lodging ? `<span class="pill pill-${state.lodging.status}">${STATUS[state.lodging.status]}</span>` : '';
-    return `<article class="place" data-place="${p.id}" data-status="${lodging ? state.lodging.status : ''}">
-      <div class="place-h"><h2>${esc(name)}</h2>${pill}</div>
-      ${extra ? `<p class="notes">${esc(extra)}</p>` : ''}
-    </article>`;
+  const inner = PLAN_ROWS.map(row => {
+    if (row === 'alley') return '<div class="alley" aria-hidden="true"></div>';
+    return row.map(cell).join('');
   }).join('');
+  $('#board').innerHTML = `<div class="plan">${inner}</div>`;
 }
 
 function renderActors() {
@@ -101,30 +83,26 @@ function renderActors() {
     const title = p.id === 'client' ? `${p.label} — ${clientLabel(state)}` : p.label;
     return `<button type="button" class="bubble bubble-${p.id}" data-bubble="${p.id}" title="${esc(title)}" aria-label="${esc(title)}">${mark}<span>${esc(p.short)}</span></button>`;
   }).join('');
-  for (const el of $$('.bubble')) {
-    el.addEventListener('pointerdown', onDown);
-  }
-}
-
-function renderLog() {
-  const ol = $('#log');
-  if (!state.log.length) {
-    ol.innerHTML = '<li class="empty">Aucun événement pour le moment.</li>';
-    return;
-  }
-  ol.innerHTML = state.log.map(e => {
-    const t = new Date(e.t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    return `<li><time>${t}</time> ${esc(e.text)}</li>`;
-  }).join('');
+  for (const el of $$('.bubble')) el.addEventListener('pointerdown', onDown);
 }
 
 function fieldRect() { return $('.field').getBoundingClientRect(); }
 
-function centerOf(sel, y = 0.5) {
-  const el = $(sel);
+function slotCenter(id) {
+  const el = $(`[data-slot="${id}"]`);
   const field = fieldRect();
   const r = el.getBoundingClientRect();
-  return { x: r.left - field.left + r.width / 2, y: r.top - field.top + r.height * y };
+  return { x: r.left - field.left + r.width / 2, y: r.top - field.top + r.height / 2 };
+}
+
+function placeAnchor(id, half) {
+  const el = $(`[data-place="${id}"]`);
+  const field = fieldRect();
+  const r = el.getBoundingClientRect();
+  return {
+    x: r.left - field.left + r.width / 2,
+    y: r.top - field.top + r.height - half - 4,
+  };
 }
 
 function placeBubbles() {
@@ -142,17 +120,17 @@ function placeBubbles() {
     const pos = state.bubbles[p.id] || { home: true };
     let x, y;
     if (pos.place && $(`[data-place="${pos.place}"]`)) {
-      const c = centerOf(`[data-place="${pos.place}"]`, 0.78);
+      const c = placeAnchor(pos.place, half);
       const pack = groups[pos.place];
       const i = pack.indexOf(p.id);
-      const spread = half * 1.1;
+      const spread = Math.min(half * 0.45, 14);
       x = c.x + (i - (pack.length - 1) / 2) * spread;
       y = c.y;
     } else if (pos.x != null && pos.y != null) {
       x = pos.x * field.width;
       y = pos.y * field.height;
     } else {
-      const c = centerOf(`[data-slot="${p.id}"]`);
+      const c = slotCenter(p.id);
       x = c.x;
       y = c.y;
     }
@@ -291,7 +269,7 @@ function onAnswer(e) {
   if (state.answers[key] === answer) return;
   const action = actionsFor(state, panelAt.profile, panelAt.place).find(a => a.id === id);
   if (!action) return;
-  state = apply(state, action, answer);
+  state = apply(state, action, answer, panelAt.place);
   state.answers = { ...state.answers, [key]: answer };
   persist();
   render();

@@ -13,13 +13,93 @@ export const PROFILES = [
   { id: 'extra', label: 'Extra ménage', short: 'Extra' },
 ];
 
+export const UNIT_COUNT = 10;
+export const UNIT_WORD = { hotel: 'Chambre', camping: 'Mobil-home', residence: 'Logement' };
+
+export function unitNo(id) {
+  const m = /^u(\d+)$/.exec(id || '');
+  return m ? Number(m[1]) : null;
+}
+
+export function placeKind(id) {
+  return unitNo(id) ? 'lodging' : id;
+}
+
+export function unitName(context, n) {
+  return `${UNIT_WORD[context] || 'Logement'} ${n}`;
+}
+
+export function emptyUnit() {
+  return {
+    status: 'libre',
+    prev: null,
+    recouche: false,
+    blanc: false,
+    linen: 'ok',
+    needsControl: false,
+    inspected: false,
+  };
+}
+
+const SERVICES = [
+  {
+    id: 'parking',
+    labels: { hotel: 'Parking', camping: 'Parking', residence: 'Parking' },
+    short: { hotel: 'Parking', camping: 'Parking', residence: 'Parking' },
+  },
+  {
+    id: 'reception',
+    labels: { hotel: 'Réception', camping: 'Accueil', residence: 'Accueil' },
+    short: { hotel: 'Réc.', camping: 'Accueil', residence: 'Accueil' },
+  },
+  {
+    id: 'restaurant',
+    labels: { hotel: 'Restaurant', camping: 'Bar', residence: 'Restaurant' },
+    short: { hotel: 'Restau.', camping: 'Bar', residence: 'Restau.' },
+  },
+  {
+    id: 'sanitaires',
+    labels: { hotel: 'Sanitaires', camping: 'Sanitaires', residence: 'Sanitaires' },
+    short: { hotel: 'Sanit.', camping: 'Sanit.', residence: 'Sanit.' },
+  },
+  {
+    id: 'piscine',
+    labels: { hotel: 'Piscine', camping: 'Piscine', residence: 'Piscine' },
+    short: { hotel: 'Piscine', camping: 'Piscine', residence: 'Piscine' },
+  },
+  {
+    id: 'technique',
+    labels: { hotel: 'Local technique', camping: 'Local technique', residence: 'Local technique' },
+    short: { hotel: 'Technique', camping: 'Technique', residence: 'Technique' },
+  },
+  {
+    id: 'lingerie',
+    labels: { hotel: 'Lingerie', camping: 'Lingerie', residence: 'Lingerie' },
+    short: { hotel: 'Lingerie', camping: 'Lingerie', residence: 'Lingerie' },
+  },
+];
+
 export const PLACES = [
-  { id: 'reception', labels: { hotel: 'Réception', camping: 'Accueil', residence: 'Accueil' } },
-  { id: 'lodging', labels: { hotel: 'Chambre', camping: 'Mobil-home', residence: 'Appartement' } },
-  { id: 'parking', labels: { hotel: 'Parking', camping: 'Emplacement', residence: 'Parking' } },
-  { id: 'technique', labels: { hotel: 'Local technique', camping: 'Local technique', residence: 'Local technique' } },
-  { id: 'lingerie', labels: { hotel: 'Lingerie', camping: 'Lingerie', residence: 'Lingerie' } },
-  { id: 'common', labels: { hotel: 'Restaurant', camping: 'Espace commun', residence: 'Espace commun' } },
+  ...SERVICES,
+  ...Array.from({ length: UNIT_COUNT }, (_, i) => {
+    const n = i + 1;
+    const labels = {
+      hotel: `Chambre ${n}`,
+      camping: `Mobil-home ${n}`,
+      residence: `Logement ${n}`,
+    };
+    return { id: `u${n}`, n, labels, short: { hotel: String(n), camping: String(n), residence: String(n) } };
+  }),
+];
+
+export const PLAN_ROWS = [
+  ['parking', 'reception', 'restaurant', 'sanitaires', 'piscine'],
+  'alley',
+  ['u1', 'u2', 'u3', 'u4', 'u5'],
+  'alley',
+  ['u6', 'u7', 'u8', 'u9', 'u10'],
+  'alley',
+  ['technique', 'lingerie'],
 ];
 
 export const STATUS = {
@@ -28,6 +108,14 @@ export const STATUS = {
   a_nettoyer: 'À nettoyer',
   a_controler: 'À contrôler',
   bloque: 'Bloqué',
+};
+
+export const STATUS_SHORT = {
+  libre: 'Libre',
+  occupe: 'Occ.',
+  a_nettoyer: 'Nett.',
+  a_controler: 'Contr.',
+  bloque: 'Bloc.',
 };
 
 export const LINEN = {
@@ -60,23 +148,18 @@ export const INITIAL = {
     paid: false,
     present: false,
     parked: false,
-    atCommon: false,
+    atRestaurant: false,
+    atPool: false,
+    atSanitaires: false,
     request: false,
     claim: false,
     breakdown: false,
     checkedOut: false,
     keysReturned: false,
   },
-  lodging: {
-    status: 'libre',
-    prev: null,
-    recouche: false,
-    blanc: false,
-    linen: 'ok',
-    needsControl: false,
-    inspected: false,
-  },
-  work: { kind: null, status: null, assignee: null },
+  units: {},
+  stay: { unit: null },
+  work: { kind: null, status: null, assignee: null, unit: null },
   answers: {},
   bubbles: {},
   log: [],
@@ -105,11 +188,11 @@ const clean = [
         { set: 'lodging.needsControl', value: true },
         { set: 'lodging.inspected', value: false },
         { set: 'lodging.linen', value: 'a_changer', if: { 'lodging.linen': 'ok' } },
-        { log: 'Recouche effectuée. Contrôle de la gouvernante en attente.' },
+        { log: 'Recouche effectuée au {logement}. Contrôle de la gouvernante en attente.' },
       ],
       false: [
         { set: 'lodging.recouche', value: false },
-        { log: 'Recouche annulée.' },
+        { log: 'Recouche annulée au {logement}.' },
       ],
     },
   },
@@ -127,7 +210,7 @@ const clean = [
       ],
       false: [
         { set: 'lodging.blanc', value: false },
-        { log: 'Ménage à blanc annulé.' },
+        { log: 'Ménage à blanc annulé au {logement}.' },
       ],
     },
   },
@@ -154,11 +237,11 @@ const linenShop = [
     effects: {
       true: [
         { set: 'lodging.linen', value: 'sorti' },
-        { log: 'Le linge usagé a été déposé à la lingerie.' },
+        { log: 'Le linge usagé du {logement} a été déposé à la lingerie.' },
       ],
       false: [
         { set: 'lodging.linen', value: 'a_changer' },
-        { log: 'Le linge n’a pas été déposé.' },
+        { log: 'Le linge du {logement} n’a pas été déposé.' },
       ],
     },
   },
@@ -168,11 +251,11 @@ const linenShop = [
     effects: {
       true: [
         { set: 'lodging.linen', value: 'pret' },
-        { log: 'Le linge propre est prêt en lingerie.' },
+        { log: 'Le linge propre du {logement} est prêt en lingerie.' },
       ],
       false: [
         { set: 'lodging.linen', value: 'sorti' },
-        { log: 'Le linge n’est plus indiqué comme prêt.' },
+        { log: 'Le linge du {logement} n’est plus indiqué comme prêt.' },
       ],
     },
   },
@@ -212,6 +295,18 @@ const takeClose = (who) => [
   },
 ];
 
+const presence = (flag, yes, no) => ({
+  true: [
+    { set: flag, value: true },
+    { set: 'flags.arrived', value: true },
+    { log: yes },
+  ],
+  false: [
+    { set: flag, value: false },
+    { log: no },
+  ],
+});
+
 export const RULES = [
   {
     profile: 'client',
@@ -243,13 +338,10 @@ export const RULES = [
             { set: 'flags.checkedIn', value: true },
             { set: 'flags.arrived', value: true },
             { set: 'flags.checkedOut', value: false },
-            { log: 'Check-in enregistré, mais le {logement} est bloqué.', if: { 'lodging.status': 'bloque' } },
-            { log: 'Check-in effectué. Le {logement} est occupé.', unless: { 'lodging.status': 'bloque' } },
-            { set: 'lodging.status', value: 'occupe', unless: { 'lodging.status': 'bloque' } },
+            { log: 'Check-in effectué.' },
           ],
           false: [
             { set: 'flags.checkedIn', value: false },
-            { set: 'lodging.status', value: 'libre', if: { 'lodging.status': 'occupe' } },
             { log: 'Check-in annulé.' },
           ],
         },
@@ -312,7 +404,9 @@ export const RULES = [
           true: [
             { set: 'flags.checkedOut', value: true },
             { set: 'flags.present', value: false },
-            { set: 'flags.atCommon', value: false },
+            { set: 'flags.atRestaurant', value: false },
+            { set: 'flags.atPool', value: false },
+            { set: 'flags.atSanitaires', value: false },
             { set: 'lodging.blanc', value: false },
             { set: 'lodging.status', value: 'a_nettoyer', if: { 'lodging.status': ['occupe', 'a_controler'] } },
             { set: 'lodging.linen', value: 'a_changer', if: { 'lodging.linen': 'ok' } },
@@ -349,16 +443,21 @@ export const RULES = [
     actions: [
       {
         id: 'present',
-        label: 'Présent dans l’hébergement ?',
+        label: 'Présent dans ce logement ?',
         effects: {
           true: [
+            { assign: true },
             { set: 'flags.present', value: true },
             { set: 'flags.arrived', value: true },
-            { log: 'Le client est présent dans le {logement}.' },
+            { log: 'Le {logement} est bloqué, le client ne peut pas s’y installer.', if: { 'lodging.status': 'bloque' } },
+            { set: 'lodging.status', value: 'occupe', unless: { 'lodging.status': 'bloque' } },
+            { log: 'Le client est présent dans le {logement}. Le {logement} est occupé.', unless: { 'lodging.status': 'bloque' } },
           ],
           false: [
             { set: 'flags.present', value: false },
-            { log: 'Le client n’est pas dans le {logement}.' },
+            { set: 'lodging.status', value: 'libre', if: { 'lodging.status': 'occupe' } },
+            { unassign: true },
+            { log: 'Le client n’est plus dans le {logement}.' },
           ],
         },
       },
@@ -391,46 +490,45 @@ export const RULES = [
     actions: [
       {
         id: 'parked',
-        labels: {
-          hotel: 'Véhicule au parking ?',
-          camping: 'Véhicule sur l’emplacement ?',
-          residence: 'Véhicule au parking ?',
-        },
-        effects: {
-          true: [
-            { set: 'flags.parked', value: true },
-            { set: 'flags.arrived', value: true },
-            { log: 'Le véhicule du client est présent.' },
-          ],
-          false: [
-            { set: 'flags.parked', value: false },
-            { log: 'Le véhicule du client n’est pas présent.' },
-          ],
-        },
+        label: 'Véhicule au parking ?',
+        effects: presence('flags.parked', 'Le véhicule du client est au parking.', 'Le véhicule du client n’est pas au parking.'),
       },
     ],
   },
   {
     profile: 'client',
-    place: 'common',
+    place: 'restaurant',
     actions: [
       {
-        id: 'common',
+        id: 'restaurant',
         labels: {
           hotel: 'Présent au restaurant ?',
-          camping: 'Présent dans l’espace commun ?',
-          residence: 'Présent dans l’espace commun ?',
+          camping: 'Présent au bar ?',
+          residence: 'Présent au restaurant ?',
         },
-        effects: {
-          true: [
-            { set: 'flags.atCommon', value: true },
-            { log: 'Le client est dans l’espace commun.' },
-          ],
-          false: [
-            { set: 'flags.atCommon', value: false },
-            { log: 'Le client n’est plus dans l’espace commun.' },
-          ],
-        },
+        effects: presence('flags.atRestaurant', 'Le client est au restaurant ou au bar.', 'Le client n’est plus au restaurant ou au bar.'),
+      },
+    ],
+  },
+  {
+    profile: 'client',
+    place: 'piscine',
+    actions: [
+      {
+        id: 'piscine',
+        label: 'Présent à la piscine ?',
+        effects: presence('flags.atPool', 'Le client est à la piscine.', 'Le client n’est plus à la piscine.'),
+      },
+    ],
+  },
+  {
+    profile: 'client',
+    place: 'sanitaires',
+    actions: [
+      {
+        id: 'sanitaires',
+        label: 'Présent aux sanitaires ?',
+        effects: presence('flags.atSanitaires', 'Le client est aux sanitaires.', 'Le client n’est plus aux sanitaires.'),
       },
     ],
   },
@@ -451,7 +549,7 @@ export const RULES = [
             { set: 'lodging.needsControl', value: false },
             { set: 'lodging.status', value: 'libre', if: { 'lodging.status': 'a_controler' } },
             { log: 'Contrôle effectué. Le {logement} est libre.', if: { 'lodging.status': 'libre' } },
-            { log: 'Contrôle effectué par la gouvernante.', unless: { 'lodging.status': 'libre' } },
+            { log: 'Contrôle effectué par la gouvernante au {logement}.', unless: { 'lodging.status': 'libre' } },
           ],
           false: [
             { set: 'lodging.inspected', value: false },
@@ -470,7 +568,7 @@ export const RULES = [
           ],
           false: [
             { set: 'lodging.linen', value: 'a_changer' },
-            { log: 'La gouvernante signale un linge à changer.' },
+            { log: 'La gouvernante signale un linge à changer au {logement}.' },
           ],
         },
       },
@@ -486,11 +584,11 @@ export const RULES = [
         effects: {
           true: [
             { set: 'lodging.linen', value: 'pret' },
-            { log: 'La gouvernante valide le linge prêt en lingerie.' },
+            { log: 'La gouvernante valide le linge prêt en lingerie pour le {logement}.' },
           ],
           false: [
             { set: 'lodging.linen', value: 'sorti' },
-            { log: 'Le linge n’est pas validé en lingerie.' },
+            { log: 'Le linge du {logement} n’est pas validé en lingerie.' },
           ],
         },
       },
