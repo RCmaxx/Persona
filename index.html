@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Simulateur de personas pour prototypage hôtelier.">
+  <title>Persona</title>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23d8890c'/></svg>">
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <h1>Persona</h1>
+      <div class="tools">
+        <label class="ctx">
+          <span>Contexte</span>
+          <select id="context"></select>
+        </label>
+        <button type="button" id="reset">Réinitialiser</button>
+      </div>
+    </header>
+    <p id="situation" class="situation"></p>
+    <main class="stage">
+      <div class="field">
+        <section class="dock" id="dock" aria-label="Profils"></section>
+        <section class="board" id="board" aria-label="Établissement"></section>
+        <div id="actors" class="actors"></div>
+      </div>
+      <aside class="journal" aria-label="Journal">
+        <h2>Journal</h2>
+        <ol id="log"></ol>
+      </aside>
+    </main>
+  </div>
+  <div id="panel" class="panel" hidden></div>
+  <script type="module" src="js/ui.js"></script>
+</body>
+</html>
