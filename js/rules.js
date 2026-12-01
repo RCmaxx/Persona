@@ -1,34 +1,17 @@
 export const CONTEXTS = [
-  { id: 'camping', label: 'Camping' },
   { id: 'hotel', label: 'Hôtel' },
+  { id: 'camping', label: 'Camping' },
   { id: 'residence', label: 'Résidence de tourisme' },
 ];
 
-export const CLIENTS = [
-  { id: 'famille', label: 'Famille', short: 'Famille', role: 'client' },
-  { id: 'couple', label: 'Couple', short: 'Couple', role: 'client' },
-  { id: 'retraites', label: 'Retraités', short: 'Retraités', role: 'client' },
-  { id: 'amis', label: 'Groupe d’amis', short: 'Amis', role: 'client' },
-  { id: 'pmr', label: 'Client PMR', short: 'PMR', role: 'client' },
-];
-
-export const STAFF = [
+export const PROFILES = [
+  { id: 'client', label: 'Client', short: 'Client' },
   { id: 'tech', label: 'Technicien', short: 'Tech.' },
   { id: 'resp', label: 'Responsable technique', short: 'Resp. tech.' },
   { id: 'menage', label: 'Employé ménage', short: 'Ménage' },
   { id: 'gouvernante', label: 'Gouvernante', short: 'Gouv.' },
   { id: 'extra', label: 'Extra ménage', short: 'Extra' },
 ];
-
-export const PROFILES = [...CLIENTS, ...STAFF];
-
-export function isClient(id) {
-  return CLIENTS.some(c => c.id === id);
-}
-
-export function profileKind(id) {
-  return isClient(id) ? 'client' : id;
-}
 
 export const UNIT_COUNT = 10;
 export const UNIT_WORD = { hotel: 'Chambre', camping: 'Mobil-home', residence: 'Logement' };
@@ -55,93 +38,44 @@ export function emptyUnit() {
     linen: 'ok',
     needsControl: false,
     inspected: false,
-    guest: null,
-  };
-}
-
-export function emptyGuest() {
-  return {
-    unit: null,
-    flags: {
-      arrived: false,
-      checkedIn: false,
-      keys: false,
-      paid: false,
-      present: false,
-      parked: false,
-      atRestaurant: false,
-      atPool: false,
-      atSanitaires: false,
-      atJeux: false,
-      request: false,
-      claim: false,
-      breakdown: false,
-      checkedOut: false,
-      keysReturned: false,
-    },
   };
 }
 
 const SERVICES = [
   {
-    id: 'entree',
-    kind: 'gate',
-    labels: { hotel: 'Entrée', camping: 'Entrée / barrière', residence: 'Entrée' },
-    short: { hotel: 'Entrée', camping: 'Barrière', residence: 'Entrée' },
-  },
-  {
     id: 'parking',
-    kind: 'parking',
-    labels: { hotel: 'Parking visiteurs', camping: 'Parking visiteurs', residence: 'Parking visiteurs' },
+    labels: { hotel: 'Parking', camping: 'Parking', residence: 'Parking' },
     short: { hotel: 'Parking', camping: 'Parking', residence: 'Parking' },
   },
   {
     id: 'reception',
-    kind: 'reception',
-    labels: { hotel: 'Réception', camping: 'Réception', residence: 'Accueil' },
-    short: { hotel: 'Réc.', camping: 'Réception', residence: 'Accueil' },
+    labels: { hotel: 'Réception', camping: 'Accueil', residence: 'Accueil' },
+    short: { hotel: 'Réc.', camping: 'Accueil', residence: 'Accueil' },
   },
   {
     id: 'restaurant',
-    kind: 'bar',
-    labels: { hotel: 'Restaurant', camping: 'Bar / snack', residence: 'Restaurant' },
+    labels: { hotel: 'Restaurant', camping: 'Bar', residence: 'Restaurant' },
     short: { hotel: 'Restau.', camping: 'Bar', residence: 'Restau.' },
   },
   {
     id: 'sanitaires',
-    kind: 'sanitaires',
     labels: { hotel: 'Sanitaires', camping: 'Sanitaires', residence: 'Sanitaires' },
     short: { hotel: 'Sanit.', camping: 'Sanit.', residence: 'Sanit.' },
   },
   {
     id: 'piscine',
-    kind: 'pool',
-    labels: { hotel: 'Piscine', camping: 'Piscine / espace aquatique', residence: 'Piscine' },
+    labels: { hotel: 'Piscine', camping: 'Piscine', residence: 'Piscine' },
     short: { hotel: 'Piscine', camping: 'Piscine', residence: 'Piscine' },
   },
   {
-    id: 'jeux',
-    kind: 'jeux',
-    labels: { hotel: 'Aire de jeux', camping: 'Aire de jeux', residence: 'Aire de jeux' },
-    short: { hotel: 'Jeux', camping: 'Jeux', residence: 'Jeux' },
-  },
-  {
     id: 'technique',
-    kind: 'shed',
     labels: { hotel: 'Local technique', camping: 'Local technique', residence: 'Local technique' },
     short: { hotel: 'Technique', camping: 'Technique', residence: 'Technique' },
   },
   {
     id: 'lingerie',
-    kind: 'shed',
     labels: { hotel: 'Lingerie', camping: 'Lingerie', residence: 'Lingerie' },
     short: { hotel: 'Lingerie', camping: 'Lingerie', residence: 'Lingerie' },
-  },
-  {
-    id: 'poubelles',
-    kind: 'bins',
-    labels: { hotel: 'Poubelles', camping: 'Poubelles', residence: 'Poubelles' },
-    short: { hotel: 'Poubelles', camping: 'Poubelles', residence: 'Poubelles' },
   },
 ];
 
@@ -149,27 +83,24 @@ export const PLACES = [
   ...SERVICES,
   ...Array.from({ length: UNIT_COUNT }, (_, i) => {
     const n = i + 1;
-    return {
-      id: `u${n}`,
-      n,
-      kind: 'mh',
-      labels: {
-        hotel: `Chambre ${n}`,
-        camping: `Mobil-home ${n}`,
-        residence: `Logement ${n}`,
-      },
-      short: { hotel: String(n), camping: String(n), residence: String(n) },
+    const labels = {
+      hotel: `Chambre ${n}`,
+      camping: `Mobil-home ${n}`,
+      residence: `Logement ${n}`,
     };
+    return { id: `u${n}`, n, labels, short: { hotel: String(n), camping: String(n), residence: String(n) } };
   }),
 ];
 
-export const PLAN = {
-  arrivee: ['entree', 'parking', 'reception'],
-  rowA: ['u1', 'u2', 'u3', 'u4', 'u5'],
-  rowB: ['u6', 'u7', 'u8', 'u9', 'u10'],
-  vie: ['piscine', 'restaurant', 'sanitaires', 'jeux'],
-  service: ['lingerie', 'technique', 'poubelles'],
-};
+export const PLAN_ROWS = [
+  ['parking', 'reception', 'restaurant', 'sanitaires', 'piscine'],
+  'alley',
+  ['u1', 'u2', 'u3', 'u4', 'u5'],
+  'alley',
+  ['u6', 'u7', 'u8', 'u9', 'u10'],
+  'alley',
+  ['technique', 'lingerie'],
+];
 
 export const STATUS = {
   libre: 'Libre',
@@ -209,10 +140,26 @@ export const WORK_STATUS = {
 };
 
 export const INITIAL = {
-  context: 'camping',
-  guests: {},
+  context: 'hotel',
+  flags: {
+    arrived: false,
+    checkedIn: false,
+    keys: false,
+    paid: false,
+    present: false,
+    parked: false,
+    atRestaurant: false,
+    atPool: false,
+    atSanitaires: false,
+    request: false,
+    claim: false,
+    breakdown: false,
+    checkedOut: false,
+    keysReturned: false,
+  },
   units: {},
-  tickets: [],
+  stay: { unit: null },
+  work: { kind: null, status: null, assignee: null, unit: null },
   answers: {},
   bubbles: {},
   log: [],
@@ -335,6 +282,9 @@ const takeClose = (who) => [
     effects: {
       true: [
         { ticket: 'close' },
+        { set: 'flags.breakdown', value: false },
+        { set: 'flags.request', value: false },
+        { set: 'flags.claim', value: false },
         { log: 'L’intervention est clôturée.' },
       ],
       false: [
@@ -360,30 +310,23 @@ const presence = (flag, yes, no) => ({
 export const RULES = [
   {
     profile: 'client',
-    place: 'entree',
-    actions: [
-      {
-        id: 'barriere',
-        label: 'Passage de la barrière ?',
-        effects: presence('flags.arrived', '{client} passe la barrière d’entrée.', '{client} n’est pas encore passé à la barrière.'),
-      },
-    ],
-  },
-  {
-    profile: 'client',
     place: 'reception',
     actions: [
       {
         id: 'arrivee',
-        label: 'Arrivée à la réception ?',
+        labels: {
+          hotel: 'Arrivée à la réception ?',
+          camping: 'Arrivée à l’accueil ?',
+          residence: 'Arrivée à l’accueil ?',
+        },
         effects: {
           true: [
             { set: 'flags.arrived', value: true },
-            { log: '{client} est arrivé à la réception.' },
+            { log: 'Le client est arrivé.' },
           ],
           false: [
             { set: 'flags.arrived', value: false },
-            { log: '{client} n’est pas encore arrivé à la réception.' },
+            { log: 'Le client n’est pas encore arrivé.' },
           ],
         },
       },
@@ -395,11 +338,11 @@ export const RULES = [
             { set: 'flags.checkedIn', value: true },
             { set: 'flags.arrived', value: true },
             { set: 'flags.checkedOut', value: false },
-            { log: 'Check-in de {client} effectué.' },
+            { log: 'Check-in effectué.' },
           ],
           false: [
             { set: 'flags.checkedIn', value: false },
-            { log: 'Check-in de {client} annulé.' },
+            { log: 'Check-in annulé.' },
           ],
         },
       },
@@ -411,11 +354,11 @@ export const RULES = [
             { set: 'flags.keys', value: true },
             { set: 'flags.keysReturned', value: false },
             { set: 'flags.arrived', value: true },
-            { log: 'Les clés ont été remises à {client}.' },
+            { log: 'Les clés ont été remises au client.' },
           ],
           false: [
             { set: 'flags.keys', value: false },
-            { log: 'Les clés n’ont pas été remises à {client}.' },
+            { log: 'Les clés n’ont pas été remises.' },
           ],
         },
       },
@@ -425,11 +368,11 @@ export const RULES = [
         effects: {
           true: [
             { set: 'flags.paid', value: true },
-            { log: 'Paiement ou caution reçu pour {client}.' },
+            { log: 'Paiement ou caution reçu.' },
           ],
           false: [
             { set: 'flags.paid', value: false },
-            { log: 'Paiement ou caution non reçu pour {client}.' },
+            { log: 'Paiement ou caution non reçu.' },
           ],
         },
       },
@@ -437,22 +380,22 @@ export const RULES = [
         id: 'demande',
         label: 'Demande formulée ?',
         effects: report('flags.request', 'demande',
-          '{client} formule une demande. Elle apparaît chez le technicien.',
-          'La demande de {client} est annulée.'),
+          'Le client formule une demande. Elle apparaît chez le technicien.',
+          'La demande du client est annulée.'),
       },
       {
         id: 'reclamation',
         label: 'Réclamation déposée ?',
         effects: report('flags.claim', 'reclamation',
-          '{client} dépose une réclamation. Elle apparaît chez le technicien.',
-          'La réclamation de {client} est annulée.'),
+          'Le client dépose une réclamation. Elle apparaît chez le technicien.',
+          'La réclamation est annulée.'),
       },
       {
         id: 'panne',
         label: 'Panne signalée ?',
         effects: report('flags.breakdown', 'panne',
-          '{client} signale une panne. Une intervention apparaît chez le technicien.',
-          'La panne signalée par {client} est annulée.'),
+          'Le client signale une panne. Une intervention apparaît chez le technicien.',
+          'La panne signalée est annulée.'),
       },
       {
         id: 'checkout',
@@ -464,17 +407,16 @@ export const RULES = [
             { set: 'flags.atRestaurant', value: false },
             { set: 'flags.atPool', value: false },
             { set: 'flags.atSanitaires', value: false },
-            { set: 'flags.atJeux', value: false },
             { set: 'lodging.blanc', value: false },
             { set: 'lodging.status', value: 'a_nettoyer', if: { 'lodging.status': ['occupe', 'a_controler'] } },
             { set: 'lodging.linen', value: 'a_changer', if: { 'lodging.linen': 'ok' } },
-            { log: 'Check-out de {client} effectué. Le {logement} reste bloqué.', if: { 'lodging.status': 'bloque' } },
-            { log: 'Check-out de {client} effectué. Le {logement} est à nettoyer pour le ménage.', unless: { 'lodging.status': 'bloque' } },
+            { log: 'Check-out effectué. Le {logement} reste bloqué.', if: { 'lodging.status': 'bloque' } },
+            { log: 'Check-out effectué. Le {logement} est à nettoyer pour le ménage.', unless: { 'lodging.status': 'bloque' } },
           ],
           false: [
             { set: 'flags.checkedOut', value: false },
             { set: 'lodging.status', value: 'occupe', if: { 'lodging.status': ['a_nettoyer', 'a_controler'], 'flags.checkedIn': true } },
-            { log: 'Check-out de {client} annulé.' },
+            { log: 'Check-out annulé.' },
           ],
         },
       },
@@ -485,11 +427,11 @@ export const RULES = [
           true: [
             { set: 'flags.keysReturned', value: true },
             { set: 'flags.keys', value: false },
-            { log: '{client} a restitué les clés.' },
+            { log: 'Les clés ont été restituées.' },
           ],
           false: [
             { set: 'flags.keysReturned', value: false },
-            { log: '{client} n’a pas restitué les clés.' },
+            { log: 'Les clés n’ont pas été restituées.' },
           ],
         },
       },
@@ -505,18 +447,17 @@ export const RULES = [
         effects: {
           true: [
             { assign: true },
-            { set: 'flags.present', value: true, if: { 'guest.here': true } },
-            { set: 'flags.arrived', value: true, if: { 'guest.here': true } },
-            { log: 'Le {logement} est bloqué, {client} ne peut pas s’y installer.', if: { 'lodging.status': 'bloque' } },
-            { set: 'lodging.status', value: 'occupe', if: { 'guest.here': true }, unless: { 'lodging.status': 'bloque' } },
-            { log: '{client} est présent dans le {logement}. Le {logement} est occupé.', if: { 'guest.here': true, 'lodging.status': 'occupe' } },
-            { log: 'Le {logement} est déjà occupé.', unless: { 'guest.here': true }, if: { 'lodging.status': 'occupe' } },
+            { set: 'flags.present', value: true },
+            { set: 'flags.arrived', value: true },
+            { log: 'Le {logement} est bloqué, le client ne peut pas s’y installer.', if: { 'lodging.status': 'bloque' } },
+            { set: 'lodging.status', value: 'occupe', unless: { 'lodging.status': 'bloque' } },
+            { log: 'Le client est présent dans le {logement}. Le {logement} est occupé.', unless: { 'lodging.status': 'bloque' } },
           ],
           false: [
-            { log: '{client} n’est plus dans le {logement}.', if: { 'guest.here': true } },
-            { set: 'flags.present', value: false, if: { 'guest.here': true } },
-            { set: 'lodging.status', value: 'libre', if: { 'guest.here': true, 'lodging.status': 'occupe' } },
+            { set: 'flags.present', value: false },
+            { set: 'lodging.status', value: 'libre', if: { 'lodging.status': 'occupe' } },
             { unassign: true },
+            { log: 'Le client n’est plus dans le {logement}.' },
           ],
         },
       },
@@ -524,22 +465,22 @@ export const RULES = [
         id: 'demande',
         label: 'Demande formulée ?',
         effects: report('flags.request', 'demande',
-          '{client} formule une demande depuis le {logement}. Elle apparaît chez le technicien.',
-          'La demande de {client} est annulée.'),
+          'Le client formule une demande depuis le {logement}. Elle apparaît chez le technicien.',
+          'La demande du client est annulée.'),
       },
       {
         id: 'reclamation',
         label: 'Réclamation déposée ?',
         effects: report('flags.claim', 'reclamation',
-          '{client} dépose une réclamation depuis le {logement}. Elle apparaît chez le technicien.',
-          'La réclamation de {client} est annulée.'),
+          'Le client dépose une réclamation depuis le {logement}. Elle apparaît chez le technicien.',
+          'La réclamation est annulée.'),
       },
       {
         id: 'panne',
         label: 'Panne signalée ?',
         effects: report('flags.breakdown', 'panne',
-          '{client} signale une panne dans le {logement}. Une intervention apparaît chez le technicien.',
-          'La panne signalée par {client} est annulée.'),
+          'Le client signale une panne dans le {logement}. Une intervention apparaît chez le technicien.',
+          'La panne signalée est annulée.'),
       },
     ],
   },
@@ -549,8 +490,8 @@ export const RULES = [
     actions: [
       {
         id: 'parked',
-        label: 'Véhicule au parking visiteurs ?',
-        effects: presence('flags.parked', 'Le véhicule de {client} est au parking visiteurs.', 'Le véhicule de {client} n’est pas au parking visiteurs.'),
+        label: 'Véhicule au parking ?',
+        effects: presence('flags.parked', 'Le véhicule du client est au parking.', 'Le véhicule du client n’est pas au parking.'),
       },
     ],
   },
@@ -562,10 +503,10 @@ export const RULES = [
         id: 'restaurant',
         labels: {
           hotel: 'Présent au restaurant ?',
-          camping: 'Présent au bar / snack ?',
+          camping: 'Présent au bar ?',
           residence: 'Présent au restaurant ?',
         },
-        effects: presence('flags.atRestaurant', '{client} est au bar ou au restaurant.', '{client} n’est plus au bar ou au restaurant.'),
+        effects: presence('flags.atRestaurant', 'Le client est au restaurant ou au bar.', 'Le client n’est plus au restaurant ou au bar.'),
       },
     ],
   },
@@ -576,7 +517,7 @@ export const RULES = [
       {
         id: 'piscine',
         label: 'Présent à la piscine ?',
-        effects: presence('flags.atPool', '{client} est à la piscine.', '{client} n’est plus à la piscine.'),
+        effects: presence('flags.atPool', 'Le client est à la piscine.', 'Le client n’est plus à la piscine.'),
       },
     ],
   },
@@ -587,18 +528,7 @@ export const RULES = [
       {
         id: 'sanitaires',
         label: 'Présent aux sanitaires ?',
-        effects: presence('flags.atSanitaires', '{client} est aux sanitaires.', '{client} n’est plus aux sanitaires.'),
-      },
-    ],
-  },
-  {
-    profile: 'client',
-    place: 'jeux',
-    actions: [
-      {
-        id: 'jeux',
-        label: 'Présent à l’aire de jeux ?',
-        effects: presence('flags.atJeux', '{client} est à l’aire de jeux.', '{client} n’est plus à l’aire de jeux.'),
+        effects: presence('flags.atSanitaires', 'Le client est aux sanitaires.', 'Le client n’est plus aux sanitaires.'),
       },
     ],
   },
